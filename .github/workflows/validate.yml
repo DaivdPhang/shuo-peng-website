@@ -1,0 +1,20 @@
+name: Validate website
+
+on:
+  push:
+    paths:
+      - 'public/**'
+      - 'scripts/**'
+      - '.github/workflows/**'
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Check page and links
+        run: python3 scripts/validate.py

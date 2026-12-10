@@ -1,0 +1,51 @@
+name: Publish approved website
+
+on:
+  workflow_dispatch:
+    inputs:
+      approved_sha:
+        description: 'Full 40-character main commit SHA explicitly approved after preview'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-production
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require the approved version
+        env:
+          APPROVED_SHA: ${{ inputs.approved_sha }}
+          CURRENT_SHA: ${{ github.sha }}
+        run: |
+          if [[ ! "$APPROVED_SHA" =~ ^[0-9a-f]{40}$ ]] || [[ "$APPROVED_SHA" != "$CURRENT_SHA" ]]; then
+            echo "The approved SHA must exactly match this main-branch revision."
+            exit 1
+          fi
+      - uses: actions/checkout@v6
+      - name: Validate website
+        run: python3 scripts/validate.py
+      - name: Upload website only
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: public
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish approved artifact
+        id: deployment
+        uses: actions/deploy-pages@v4
